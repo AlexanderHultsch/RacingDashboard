@@ -9,13 +9,20 @@ not the Assetto Corsa EVO one:
 AC1 and ACC publish the same block names, so the connector reads them only while acr.exe runs.
 
 Kunos publishes no ACR documentation: the field notes come from tools that read ACR (SimHub, MarvinsAIRA,
-acr-overlay, ZTMZ Pacenote, live-telemetry-evo, nobonobo/ac-telemetry). ACR leaves status, laps, damage,
-lights and wipers empty; temperatures are in Kelvin. In the pause menu the physics page is blanked (or
-frozen): the connector reports a pause.
+acr-overlay, ZTMZ Pacenote, live-telemetry-evo, nobonobo/ac-telemetry, jixy2012/acr-telemetry). ACR leaves
+status, laps, damage, lights and wipers empty; temperatures are in Kelvin. In the pause menu the physics page is
+blanked (or frozen): the connector reports a pause.
+
+ACR has no finish signal and its stage length is sometimes wrong (another stage's length), so Stage follows each
+stage: the finish is where the stage clock stops while the car rolls on (the distance keeps growing); the stage
+length is learned from that distance and kept per stage (data/acr_stages.json); the first frames of a new stage,
+which may still carry the last stage's distance, give no position.
 Field notes and what is not verified yet: docs/ACR/NOTES.md.
 """
+import json
 import re
 import time
+from pathlib import Path
 from ctypes import Structure, c_float, c_int32, c_uint16, sizeof
 
 import log
@@ -32,6 +39,10 @@ STALE_REOPEN_S = 5.0
 SHIFT_PCT = 0.94        # ACR sends no shift signal: shift light from this rpm share
 LIMITER_PCT = 0.99
 KELVIN = 273.15
+FINISH_STILL_S = 0.3    # the stage clock has not moved for this long ...
+FINISH_ROLL_M = 20.0    # ... while the car rolled on this far: past the finish (a pause stops both)
+STALE_FRAMES = 3        # frames without a position after a new stage starts (they may hold the last stage's distance)
+NEW_STAGE_BACK_M = 200.0
 
 
 def wchars(n):
@@ -103,6 +114,80 @@ def blank(ph) -> bool:
     return ph.rpms == 0 and ph.gear == 0 and ph.speedKmh == 0 and ph.gas == 0 and ph.brake == 0
 
 
+class Stage:
+    """Follows one stage after the other: where it ends, how long it really is, and the stale first frames.
+
+    update(values, distance, now) rewrites lap_pos, lap_progress, track_length_m, last_ms and session_id of a
+    parsed frame. The finish: the clock (lap_ms) stands for FINISH_STILL_S while the distance grows by
+    FINISH_ROLL_M from where it last ticked (ACR has no finish flag; at the flying finish the clock stops and the
+    car rolls on, in a pause both stop). From the finish until the next stage starts the position is 1.0 (the
+    analysis page ends the stage) and last_ms is the stage time. The finish distance becomes the stage's length
+    (so the position is exactly 1.0 at the finish line from then on), used from the next start of that stage; the
+    session_id holds the length, so the analysis starts a new run with the right sections. A new stage: another
+    stage name, the clock back to nothing or to an earlier time, or the distance back by NEW_STAGE_BACK_M."""
+
+    def __init__(self, path: Path | None = None):
+        self.path = path
+        self.lengths = {}
+        if path is not None:
+            try:
+                self.lengths = {str(k): float(v) for k, v in json.loads(path.read_text(encoding="utf-8")).items()}
+            except (OSError, ValueError, AttributeError):
+                self.lengths = {}
+        self.track = None
+        self.length = None
+        self._new_stage(None)
+
+    def _new_stage(self, track) -> None:
+        self.track = track
+        self.length = None                              # chosen at the first frame with a stage length
+        self.finished, self.finish_ms = False, None
+        self.clock, self.tick_dist, self.tick_time = None, None, None
+        self.distance = None
+        self.skip = STALE_FRAMES
+
+    def _learn(self, track: str, finish: float, game_length: float) -> None:
+        length = finish
+        if self.lengths.get(track) == round(length, 1):
+            return
+        self.lengths[track] = round(length, 1)
+        log.line("acr", "stage length", f"{track}: {length:.1f} m (the game says {game_length:.1f} m)")
+        if self.path is not None:
+            try:
+                self.path.parent.mkdir(parents=True, exist_ok=True)
+                self.path.write_text(json.dumps(self.lengths, indent=2, ensure_ascii=False), encoding="utf-8")
+            except OSError as error:
+                log.line("acr", "stage length", f"not saved: {error}")
+
+    def update(self, values: dict, distance: float, now: float) -> dict:
+        track, game_length, clock = values.get("track") or "", values.get("track_length_m"), values.get("lap_ms")
+        back = self.distance is not None and distance < self.distance - NEW_STAGE_BACK_M
+        restart = self.clock is not None and (clock is None or clock < self.clock - 1000)
+        if track != self.track or back or restart:
+            self._new_stage(track)
+        self.distance = distance
+        if self.length is None and game_length:
+            self.length = self.lengths.get(track) or game_length
+        length = self.length
+        if clock != self.clock:                         # the clock ticked (or started)
+            self.clock, self.tick_dist, self.tick_time = clock, distance, now
+        elif (not self.finished and clock and self.tick_time is not None and now - self.tick_time >= FINISH_STILL_S
+              and distance - self.tick_dist >= FINISH_ROLL_M):
+            self.finished, self.finish_ms = True, clock
+            self._learn(track, self.tick_dist, game_length or 0.0)
+        if self.skip > 0 or not length:
+            self.skip = max(0, self.skip - 1)
+            pos = None
+        else:
+            pos = 1.0 if self.finished else round(min(1.0, max(0.0, distance / length)), 6)
+        values["lap_pos"] = pos
+        values["lap_progress"] = None if pos is None else round(pos, 4)
+        values["track_length_m"] = round(length, 1) if length else None
+        values["last_ms"] = self.finish_ms if self.finished else None
+        values["session_id"] = f"acr-{round(length or 0)}"
+        return values
+
+
 def parse(physics: bytes, graphics: bytes, static: bytes) -> dict:
     """Raw shared memory bytes -> universal telemetry (core/telemetry.py)."""
     ph = Physics.from_buffer_copy(physics[:sizeof(Physics)])
@@ -161,6 +246,8 @@ class Connector(telemetry.Connector):
         self.last_packet, self.last_change = None, 0.0
         self.stale_s = cfg["telemetry"]["stale_s"]
         self.logged = False
+        data = (cfg.get("analysis") or {}).get("data_dir")
+        self.stage = Stage(Path(data) / "acr_stages.json" if data else None)
 
     def attach(self) -> bool:
         now = time.monotonic()
@@ -189,6 +276,8 @@ class Connector(telemetry.Connector):
         physics, graphics, static = (block.read() for block in self.blocks)
         values = parse(physics, graphics, static)
         now = time.monotonic()
+        gr = Graphics.from_buffer_copy(graphics[:sizeof(Graphics)])
+        self.stage.update(values, gr.distanceTraveled, now)     # finish, learned length, stale first frames
         packet = physics[:4]
         if packet != self.last_packet:
             self.last_packet, self.last_change = packet, now

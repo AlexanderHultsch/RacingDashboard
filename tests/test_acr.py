@@ -97,5 +97,67 @@ class Parse(unittest.TestCase):
         self.assertEqual(acr.parse(bytes(ph), bytes(gr), bytes(st))["rpm_max"], 8000)
 
 
+class StageFinish(unittest.TestCase):
+    """The finish (clock stops, the car rolls on), the learned stage length and the stale first frames."""
+
+    def run_frames(self, stage, frames):
+        out = []
+        for t, track, length, clock, dist in frames:
+            values = {"track": track, "track_length_m": length, "lap_ms": clock}
+            out.append(dict(stage.update(values, dist, t)))
+        return out
+
+    def stage_run(self, clock_end=300000, finish=5400.0, game_length=5400.0, t0=0.0):
+        """Frames of one stage: 3 stale frames at the start, driving at 30 m/s, the finish, 40 m roll-out."""
+        frames = [(t0 + i * 0.1, "Loutraki", game_length, None, 0.0) for i in range(3)]
+        t, dist, clock = t0 + 0.3, 0.0, 0
+        while dist < finish:
+            t, dist, clock = t + 0.1, min(finish, dist + 3.0), clock + 100
+            frames.append((t, "Loutraki", game_length, clock, dist))
+        stopped = clock
+        for _ in range(14):                                  # the clock stands, the car rolls on 42 m
+            t, dist = t + 0.1, dist + 3.0
+            frames.append((t, "Loutraki", game_length, stopped, dist))
+        return frames, stopped
+
+    def test_finish_when_the_clock_stops_and_the_car_rolls_on(self):
+        stage = acr.Stage()
+        frames, stopped = self.stage_run()
+        out = self.run_frames(stage, frames)
+        self.assertEqual([o["lap_pos"] for o in out[:3]], [None, None, None])     # stale first frames
+        self.assertLess(out[50]["lap_pos"], 0.5)
+        self.assertIsNone(out[-15]["last_ms"])                                # before the finish
+        self.assertEqual((out[-1]["lap_pos"], out[-1]["last_ms"]), (1.0, stopped))
+        self.assertEqual(out[-1]["session_id"], "acr-5400")
+        self.assertEqual(stage.lengths, {"Loutraki": 5400.0})                 # learned from the finish
+
+    def test_a_pause_is_not_a_finish(self):
+        stage = acr.Stage()
+        frames = [(i * 0.1, "Loutraki", 5400.0, 1000 + i * 100, 300.0 + i * 3) for i in range(10)]
+        frames += [(1.0 + i * 0.1, "Loutraki", 5400.0, 1900, 327.0) for i in range(30)]   # clock and car stand
+        out = self.run_frames(stage, frames)
+        self.assertNotEqual(out[-1]["lap_pos"], 1.0)
+        self.assertIsNone(out[-1]["last_ms"])
+
+    def test_a_wrong_stage_length_is_learned_for_the_next_start(self):
+        stage = acr.Stage()
+        frames, _ = self.stage_run(game_length=10773.6)                       # ACR says another stage's length
+        out = self.run_frames(stage, frames)
+        self.assertEqual(out[-1]["track_length_m"], 10773.6)                  # this run keeps the length it had
+        self.assertEqual(stage.lengths, {"Loutraki": 5400.0})
+        again, _ = self.stage_run(game_length=10773.6, t0=100.0)              # the restart: clock empty, distance 0
+        out = self.run_frames(stage, again)
+        self.assertEqual((out[5]["track_length_m"], out[5]["session_id"]), (5400.0, "acr-5400"))
+        self.assertAlmostEqual(out[-15]["lap_pos"], 1.0, places=3)            # 1.0 at the finish line now
+
+    def test_learned_lengths_are_kept_in_a_file(self):
+        import tempfile
+        with tempfile.TemporaryDirectory() as folder:
+            path = Path(folder) / "acr_stages.json"
+            stage = acr.Stage(path)
+            self.run_frames(stage, self.stage_run(game_length=10773.6)[0])
+            self.assertEqual(acr.Stage(path).lengths, {"Loutraki": 5400.0})
+
+
 if __name__ == "__main__":
     unittest.main()

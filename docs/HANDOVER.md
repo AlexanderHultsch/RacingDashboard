@@ -15,9 +15,15 @@ python core\server.py --check
 python core\server.py
 ```
 
-All 111 tests must pass and `--check` must list five games (ace, acr, demo, dr2, iracing) with `Result OK`. Pages: `/Racing_Dashboard` (home), `/gear`, `/dash`, `/analysis`, `/boost`, `/grip`, `/tyres`, `/damage`, `/map`, `/Startup` (page names in any case); `/state` is the live frame, `/api/info` the dash map. An open page reloads itself when files in `ui/` change; **the bridge must be restarted after `git pull` and after every change to Python code** (the owner hit this twice: a bridge started before a commit serves the old fields). Log: `logs\racing-dashboard.log`.
+All 115 tests must pass and `--check` must list five games (ace, acr, demo, dr2, iracing) with `Result OK`. Pages: `/Racing_Dashboard` (home), `/gear`, `/dash`, `/analysis`, `/boost`, `/grip`, `/tyres`, `/damage`, `/map`, `/Startup` (page names in any case); `/state` is the live frame, `/api/info` the dash map. An open page reloads itself when files in `ui/` change; **the bridge must be restarted after `git pull` and after every change to Python code** (the owner hit this twice: a bridge started before a commit serves the old fields). Log: `logs\racing-dashboard.log`.
 
 `tools\ace_probe.py` is gone (see below): use `tools\live.py`. **Edit files with the Edit tool or Python (utf-8), never PowerShell Get-Content / Set-Content** (that broke the `°` in `rd.js` once; `tests/test_encoding.py` catches it).
+
+## Assetto Corsa Rally: phase 0 done (29 November 2026, local, before the first drive)
+
+The owner wants ACR to work next (downloading it). Concept agreed: phase 0 fixes before the first drive, phase 1 the first drive step by step, phase 2 rally-specific pages (a STAGE page with a live gap to the best run, TYRES with ACR values, the stage map, the coach for stages; mockups first). Research (jixy2012/acr-telemetry and others, in [ACR/NOTES.md](ACR/NOTES.md)): no finish flag, a wrong stage length on some stages, the physics page all zeros while the car stands, a stale first frame; no damage, lights, wipers or shift signal.
+
+Phase 0 (`games/acr/connector.py`, class `Stage`, tests in `tests/test_acr.py`): the finish where the stage clock stops while the car rolls on 20 m; the stage length learned from the finish distance and kept in `data/acr_stages.json`, used from the next start of that stage; no position for the first 3 frames of a new stage; `python tools\live.py stage` watches it. **Not checked in the game yet**: the first drive is phase 1 (the checklist in [ACR/NOTES.md](ACR/NOTES.md) "To check in the game"), including whether standing at the start line shows as a pause.
 
 ## What the cloud session of 18 November added: the car's motion for the AI coach
 

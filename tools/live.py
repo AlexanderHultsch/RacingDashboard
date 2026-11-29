@@ -47,6 +47,8 @@ PRESETS = {
     "tyres": "tyre_temp_c tyre_psi brake_temp_c",
     "car": "pit_limiter lights wipers ignition engine_running latched warn_brake warn_engine warn_oil warn_coolant",
     "analysis": "lap_pos track_length_m pos_x pos_y steer lap_ms lap_valid session_id",
+    # a rally stage (ACR): the stage clock, the position along the stage, the stage time once finished
+    "stage": "status track speed_kmh lap_ms lap_pos track_length_m last_ms session_id",
 }
 WHEELS = ("FL", "FR", "RL", "RR")
 MIN_KMH = 10                       # as on the GRIP page: no stage below this speed
