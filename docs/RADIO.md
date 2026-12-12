@@ -33,6 +33,7 @@ Only while RADIO is ON and the game sends live data, and only on **changes**, so
 | the engine caught (or the starter stopped without a catch) | the sound comes back **1 s later**, fading in over **0.5 s** |
 | a stall (ignition still on) | **nothing**: the music plays on, as in a car |
 | ignition on → off | pause (if playing); the set volume is put back for next time |
+| back to the game's menus (track or car selection: the frame says NOT ON TRACK) or the game closed, after driving | pause (if playing), once; so Spotify is paused when the next session starts (owner, 12 December 2026). The pause menu while driving changes nothing; music started by hand in the menus is left alone |
 
 - The fades and the cut use Spotify's own volume (`core/appvolume.py`), never pause, so the song does not stop for the start. The constants are at the top of `core/radio.py`.
 - Cranking can only be seen where the game sends the engine state (ACE, demo). Where it does not, but sends the ignition, the sound is cut when the engine catches; in games without either (ACR, iRacing, DiRT Rally 2.0) the ignition counts as on while the engine runs, so the music simply starts 0.5 s after the engine.

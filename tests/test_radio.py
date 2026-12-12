@@ -147,6 +147,26 @@ class LikeACar(unittest.TestCase):
         drive(r, 3.05, 5.0, {"connected": True, "status": "pause"})            # the pause menu mid-crank
         self.assertAlmostEqual(spotify.volume, 0.5)
 
+    def test_back_to_the_menus_pauses_the_pause_menu_does_not(self):
+        r, spotify = make(volume=0.5)
+        drive(r, 0.0, 0.5, OFF)
+        drive(r, 0.55, 3.0, RUN)                                               # driving, music on
+        spotify.playing = True
+        drive(r, 3.05, 5.0, {"connected": True, "status": "pause"})            # the pause menu while driving
+        drive(r, 5.05, 6.0, {"connected": False, "status": "pause", "error": "no_data"})   # frozen: no new data
+        self.assertTrue(spotify.playing)
+        drive(r, 6.05, 7.0, RUN)
+        before = len(spotify.sent)
+        drive(r, 7.05, 8.0, {"connected": True, "status": "off", "error": "not_driving"})   # back to the menus
+        self.assertFalse(spotify.playing)
+        self.assertEqual(len(spotify.sent) - before, 1)                        # paused once, not again and again
+        spotify.playing = True                                                 # music started by hand in the menus
+        drive(r, 8.05, 9.0, {"connected": True, "status": "off", "error": "not_driving"})
+        self.assertTrue(spotify.playing)                                       # left alone: no new session yet
+        drive(r, 9.05, 10.0, RUN)
+        drive(r, 10.05, 10.5, {"error": "no_game"})                            # the game closed after driving
+        self.assertFalse(spotify.playing)
+
     def test_a_song_paused_by_hand_stays_paused(self):
         r, spotify = make(playing=True)
         drive(r, 0.0, 0.5, RUN)

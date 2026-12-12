@@ -10,8 +10,10 @@ The automatic part behaves like a car's radio (owner, 12 December 2026): ignitio
 music plays, fading in from silence to the set volume over FADE_IN_S (the head unit boots); while the starter cranks
 the sound is cut (Spotify's volume 0, the song runs on) and comes back AFTER_CATCH_S after the engine has caught
 (or the starter stopped), fading in over BACK_FADE_S; ignition off pauses and puts the volume back; a stall changes
-nothing. It reacts to changes only, while the RADIO switch is on and the game sends live data; the first live frame
-after a gap sets the starting state without acting. Play / pause is pressed only when Spotify is not yet in the
+nothing. Leaving the track for the game's menus (the frame's error not_driving, "NOT ON TRACK") or closing the game
+after driving pauses too, so Spotify is paused when the next session starts (owner); the pause menu while driving
+changes nothing. It reacts to changes only, while the RADIO switch is on and the game sends live data; the first live
+frame after a gap sets the starting state without acting. Play / pause is pressed only when Spotify is not yet in the
 wanted state. The switch is kept by the bridge in config/settings.json (key "radio").
 """
 import sys
@@ -22,6 +24,7 @@ import keys
 
 POLL_S = 1.0                      # how often the Spotify window title is read
 RUNNING_RPM = 200                 # games without engine_running: the engine runs above this
+LEFT_TRACK = ("not_driving", "no_game")   # frame errors after driving: the menus (not on track), the game closed
 CRANK_RPM = 30                    # ignition on, engine not running, the engine turning: the starter cranks
 START_DELAY_S = 0.5               # ignition on -> the music starts (the head unit boots)
 FADE_IN_S = 1.0                   # ... fading in from silence over this
@@ -122,6 +125,7 @@ class Radio:
         self.last_step = -1e9
         self.play_at = None                            # ignition on: when the music starts
         self.dip, self.release_at = False, None        # the sound cut while the starter cranks; when it comes back
+        self.session = False                           # on the track since the last menu (live frames seen)
 
     def poll(self, now: float | None = None) -> None:
         self.last_poll = time.monotonic() if now is None else now
@@ -148,6 +152,11 @@ class Radio:
             self.poll(now)
         self._timers(now)
         live = bool(frame.get("connected")) and frame.get("status") == "live" and not frame.get("error")
+        if self.on and self.session and frame.get("error") in LEFT_TRACK:
+            self.session = False                       # back in the menus, or the game closed: pause for the next start
+            self._leave()
+        if self.on and live:
+            self.session = True
         if not self.on or not live:
             self.car = None
             if self.dip and self.release_at is None:   # paused while cranking: the sound must not stay cut
@@ -232,6 +241,15 @@ class Radio:
         if self.target is not None:
             self._level(self.target)
             self.target = None
+
+    def _leave(self) -> None:
+        self.car = None
+        self.poll()
+        if self.app == "running" and self.playing:
+            self.send(VK["play_pause"])
+            self.playing = False
+            self.log("radio", "auto", "pause: left the track")
+        self._restore()
 
     def _ignition_off(self) -> None:
         self.poll()
