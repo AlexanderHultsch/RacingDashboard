@@ -392,6 +392,22 @@
     return card;
   }
 
+  /* RADIO: Spotify on the PC (docs/RADIO.md); the same view as the RADIO page (RD.radioView in radio.js) */
+  function radio(def) {
+    const card = baseCard(def, "radio radio-view");
+    const rng = card.querySelector(".rng");
+    rng.outerHTML = '<button class="radio-switch" data-radio="switch"><span class="pill"></span><small class="sw-text"></small></button>';
+    const body = el("div", "radio-body", `
+      <div class="radio-song"><div class="title"></div><div class="artist"></div><div class="state"></div></div>
+      <div class="radio-tr"><button class="btn" data-radio="previous"></button><button class="btn main" data-radio="play_pause"></button><button class="btn" data-radio="next"></button></div>
+      <div class="radio-vol"><button class="btn" data-radio="volume_down"><small>VOL &minus;</small></button><button class="btn" data-radio="volume_up"><small>VOL +</small></button></div>
+      <div class="radio-off">RADIO OFF</div>`);
+    card.insertBefore(body, card.querySelector(".hint"));
+    const view = RD.radioView ? RD.radioView(card) : () => {};
+    card.update = (f) => view(f);
+    return card;
+  }
+
   function push(def) {
     const card = baseCard(def, "push");
     const b = el("button", "btn lamp push-btn", "<span></span><i class=\"fill\"></i>");
@@ -478,7 +494,7 @@
     return card;
   }
 
-  const TYPES = { stepper, bias, pair, toggle, fuel, lamps, cycle, ignition, value, push, tyres, mode };
+  const TYPES = { stepper, bias, pair, toggle, fuel, lamps, cycle, ignition, value, push, tyres, mode, radio };
 
   RD.dashbox = function (grid) {
     RD.loadInfo().then((info) => {

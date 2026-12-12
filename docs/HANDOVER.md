@@ -15,9 +15,13 @@ python core\server.py --check
 python core\server.py
 ```
 
-All 115 tests must pass and `--check` must list five games (ace, acr, demo, dr2, iracing) with `Result OK`. Pages: `/Racing_Dashboard` (home), `/gear`, `/dash`, `/analysis`, `/boost`, `/grip`, `/tyres`, `/damage`, `/map`, `/Startup` (page names in any case); `/state` is the live frame, `/api/info` the dash map. An open page reloads itself when files in `ui/` change; **the bridge must be restarted after `git pull` and after every change to Python code** (the owner hit this twice: a bridge started before a commit serves the old fields). Log: `logs\racing-dashboard.log`.
+All 125 tests must pass and `--check` must list five games (ace, acr, demo, dr2, iracing) with `Result OK`. Pages: `/Racing_Dashboard` (home), `/gear`, `/dash`, `/analysis`, `/boost`, `/grip`, `/tyres`, `/damage`, `/map`, `/Startup` (page names in any case); `/state` is the live frame, `/api/info` the dash map. An open page reloads itself when files in `ui/` change; **the bridge must be restarted after `git pull` and after every change to Python code** (the owner hit this twice: a bridge started before a commit serves the old fields). Log: `logs\racing-dashboard.log`.
 
 `tools\ace_probe.py` is gone (see below): use `tools\live.py`. **Edit files with the Edit tool or Python (utf-8), never PowerShell Get-Content / Set-Content** (that broke the `°` in `rd.js` once; `tests/test_encoding.py` catches it).
+
+## RADIO built (12 December 2026, local)
+
+Spotify by the ignition ([RADIO.md](RADIO.md)): the RADIO page (phone, after STARTUP in the arrows) and a RADIO card on every DASH (on ACE and the demo in place of PIT LIMITER, owner); the RADIO switch is kept in `config/settings.json` and is off at first. Media keys and the Spotify window title (`core/radio.py`); the volume is Spotify's own in the Windows mixer (`core/appvolume.py`), so the car's sound stays (owner). The owner tried it in ACE: it works. **To try in the game**: with ACE in front, the switch on, Spotify open: ignition on plays, a stall and ignition off pause, next / previous / volume work; the log has `radio | auto | ...` lines.
 
 ## Assetto Corsa Rally: phase 0 done (29 November 2026, local, before the first drive)
 

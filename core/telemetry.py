@@ -81,6 +81,13 @@ FIELDS = {
     "fixed": [],
     "pit_limiter": False,
     "ignition": None,        # True / False, None = not available
+    # radio (docs/RADIO.md): filled by the bridge, not by a connector
+    "radio_on": False,       # the RADIO switch (kept in config/settings.json)
+    "radio_app": None,       # Spotify: "running", "not running", "unavailable" (not on Windows)
+    "radio_playing": None,   # True / False while Spotify runs
+    "radio_artist": None,    # the song playing (or the last one while paused)
+    "radio_song": None,
+    "radio_volume": None,    # Spotify's own volume in % (the Windows mixer), None = no sound session yet
     "engine_running": None,
     "lights": None,          # headlight stage, 0 = off
     "wipers": None,          # wiper level, 0 = off

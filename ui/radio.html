@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="Radio">
+<meta name="theme-color" content="#050607">
+<link rel="apple-touch-icon" href="/racing-dashboard-icon.png">
+<title>Radio</title>
+<link rel="stylesheet" href="css/base.css">
+<link id="rd-style" rel="stylesheet" href="styles/radio/frame.css">
+</head>
+<!-- Radio: the page for a phone. Spotify on the gaming PC: the RADIO switch (kept on the PC; on, Spotify plays with
+     the ignition and pauses at ignition off or a stall), the song, previous / play-pause / next and volume - / +.
+     Off: only the switch. Driven by js/radio.js; the bridge part is core/radio.py (docs/RADIO.md). -->
+<body data-page="radio" data-styles="frame">
+<main class="radio-page">
+  <div class="radio-frame">
+    <div class="rd-radio radio-view">
+      <button class="radio-switch" data-radio="switch"><span class="pill"></span><b>RADIO</b><small class="sw-text"></small></button>
+      <div class="radio-song"><div class="title"></div><div class="artist"></div><div class="state"></div></div>
+      <div class="radio-buttons">
+        <button class="rb vd" data-radio="volume_down"><small>VOL &minus;</small></button>
+        <button class="rb prev" data-radio="previous"></button>
+        <button class="rb main" data-radio="play_pause"></button>
+        <button class="rb next" data-radio="next"></button>
+        <button class="rb vu" data-radio="volume_up"><small>VOL +</small></button>
+      </div>
+      <div class="radio-off">RADIO OFF</div>
+    </div>
+    <div class="radio-label"><svg class="rd-seg-text" data-text="RADIO" aria-hidden="true"></svg></div>
+  </div>
+</main>
+<div class="rd-nodata"></div>
+<script src="js/rd.js"></script>
+<script src="js/seg14.js"></script>
+<script src="js/radio.js"></script>
+<script>RD.start();</script>
+</body>
+</html>

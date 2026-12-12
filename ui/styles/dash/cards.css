@@ -254,3 +254,30 @@ button.lamp { width: 100%; min-height: 56px; }      /* a tappable lamp stays a b
 @media (max-width: 700px) {
   .bar .game { display: none; }
 }
+
+/* RADIO: Spotify on the PC (docs/RADIO.md); classes on, off, playing, norun from RD.radioView (radio.js) */
+.card.radio { gap: 8px; }
+.card.radio .radio-switch { appearance: none; background: none; border: 0; padding: 0; display: flex; align-items: center; gap: 6px;
+  font: inherit; font-size: 13px; font-weight: 800; letter-spacing: 0.08em; color: var(--dim); }
+.card.radio .radio-switch .pill { width: 30px; height: 17px; border-radius: 9px; background: #2a313a; position: relative; box-shadow: inset 0 0 0 1px #3a424c; }
+.card.radio .radio-switch .pill::after { content: ""; position: absolute; top: 2px; left: 2px; width: 13px; height: 13px; border-radius: 50%; background: #8d959e; }
+.card.radio.on .radio-switch { color: var(--text); }
+.card.radio.on .radio-switch .pill { background: #22d36b; box-shadow: none; }
+.card.radio.on .radio-switch .pill::after { left: auto; right: 2px; background: #fff; }
+.card.radio .radio-switch .sw-text { font-size: 13px; }
+.card.radio .radio-body { flex: 1; min-height: 0; display: flex; flex-direction: column; gap: 8px; position: relative; }
+.card.radio .radio-song { flex: 1; min-height: 0; display: flex; flex-direction: column; justify-content: center; text-align: center; min-width: 0; }
+.card.radio .radio-song .title { font-size: 17px; font-weight: 800; color: var(--text); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.card.radio .radio-song .artist { font-size: 13px; font-weight: 600; color: var(--dim); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; margin-top: 2px; }
+.card.radio .radio-song .state { font-size: 11px; font-weight: 800; letter-spacing: 0.14em; color: #6d757e; margin-top: 4px; min-height: 1em; }
+.card.radio.playing .radio-song .state { color: #22d36b; }
+.card.radio .radio-tr { display: grid; grid-template-columns: 1fr 1.2fr 1fr; gap: 8px; flex: none; }
+.card.radio .radio-vol { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; flex: none; }
+.card.radio .radio-tr .btn { height: clamp(40px, 7vh, 56px); }
+.card.radio .radio-vol .btn { height: clamp(30px, 5vh, 38px); }
+.card.radio .btn svg { height: 24px; width: auto; fill: currentColor; }
+.card.radio .btn small { font-size: 13px; }
+.card.radio.playing .radio-tr .btn.main { border-color: #22d36b; box-shadow: inset 0 0 0 1px #22d36b, 0 0 14px rgba(34, 211, 107, 0.3); }
+.card.radio .radio-off { display: none; position: absolute; inset: 0; place-items: center; font-size: 16px; font-weight: 800; letter-spacing: 0.14em; color: var(--dim); }
+.card.radio.off .radio-song, .card.radio.off .radio-tr, .card.radio.off .radio-vol { visibility: hidden; }
+.card.radio.off .radio-off { display: grid; }

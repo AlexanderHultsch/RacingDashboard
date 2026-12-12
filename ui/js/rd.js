@@ -394,7 +394,7 @@
   };
 
   /* The phone pages cycle with an arrow at the left and right edge (owner); HOME, DASH and ANALYSIS do not. */
-  RD.CYCLE = ["gear", "boost", "grip", "tyres", "damage", "map", "startup"];
+  RD.CYCLE = ["gear", "boost", "grip", "tyres", "damage", "map", "startup", "radio"];
   RD.pageArrows = function () {
     const at = RD.CYCLE.indexOf(document.body.dataset.page);
     if (at < 0) return;
@@ -494,7 +494,7 @@
       el.innerHTML = "<header><h2>SETTINGS</h2><button class='rd-back'>BACK</button></header><div class='rd-set-body'></div>";
       el.querySelector(".rd-back").addEventListener("click", () => this.close());
       const body = el.querySelector(".rd-set-body");
-      const pages = [["index", "HOME"], ["gear", "GEAR + REV"], ["dash", "DASH"], ["analysis", "ANALYSIS"], ["boost", "BOOST"], ["grip", "GRIP"], ["tyres", "TYRES"], ["damage", "DAMAGE"], ["map", "MAP"], ["startup", "STARTUP"]];
+      const pages = [["index", "HOME"], ["gear", "GEAR + REV"], ["dash", "DASH"], ["analysis", "ANALYSIS"], ["boost", "BOOST"], ["grip", "GRIP"], ["tyres", "TYRES"], ["damage", "DAMAGE"], ["map", "MAP"], ["startup", "STARTUP"], ["radio", "RADIO"]];
       body.appendChild(choice("PAGE", pages, document.body.dataset.page, (p) => { location.href = p === "index" ? RD.HOME : "/" + p; }));
       if (info) {
         body.appendChild(choice("GAME (ALL DEVICES)", info.games.map((g) => [g.id, g.name.toUpperCase()]), info.game, (id) => {

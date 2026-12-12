@@ -86,3 +86,7 @@ label = "WARNINGS"
 fields = ["warn_brake", "warn_engine", "warn_oil", "warn_coolant"]
 icons = ["brake", "engine", "oil", "coolant"]
 labels = ["BRAKE", "ENGINE", "OIL", "TEMP"]
+
+[[control]]
+type = "radio"
+label = "RADIO"          # Spotify on the PC by the ignition (docs/RADIO.md)

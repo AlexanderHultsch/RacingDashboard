@@ -67,13 +67,13 @@ def post(path, body):
 
 class Bridge(unittest.TestCase):
     def test_pages(self):
-        for path in ("/", "/gear", "/dash", "/boost", "/js/boost.js", "/styles/boost/gauge.css", "/grip", "/js/grip.js", "/styles/grip/tiles.css", "/tyres", "/js/tyres.js", "/styles/tyres/frame.css", "/damage", "/js/damage.js", "/styles/damage/car.css", "/map", "/js/map.js", "/styles/map/track.css", "/startup", "/Startup", "/js/startup.js", "/styles/startup/metal.css", "/js/rd.js", "/css/base.css", "/styles/gear/segment.css", "/js/seg14.js", "/js/dashbox.js", "/styles/dash/cards.css", "/racing-dashboard-icon.png",
+        for path in ("/", "/gear", "/dash", "/boost", "/js/boost.js", "/styles/boost/gauge.css", "/grip", "/js/grip.js", "/styles/grip/tiles.css", "/tyres", "/js/tyres.js", "/styles/tyres/frame.css", "/damage", "/js/damage.js", "/styles/damage/car.css", "/map", "/js/map.js", "/styles/map/track.css", "/startup", "/Startup", "/radio", "/js/radio.js", "/styles/radio/frame.css", "/js/startup.js", "/styles/startup/metal.css", "/js/rd.js", "/css/base.css", "/styles/gear/segment.css", "/js/seg14.js", "/js/dashbox.js", "/styles/dash/cards.css", "/racing-dashboard-icon.png",
                      "/analysis", "/js/analysis.js", "/styles/analysis/standard.css"):
             status, content_type, body = get(path)
             self.assertEqual(status, 200, path)
             self.assertTrue(body, path)
         self.assertIn("text/html", get("/gear")[1])
-        self.assertIn('RD.CYCLE = ["gear", "boost", "grip", "tyres", "damage", "map", "startup"]', get("/js/rd.js")[2].decode())   # the page arrows
+        self.assertIn('RD.CYCLE = ["gear", "boost", "grip", "tyres", "damage", "map", "startup", "radio"]', get("/js/rd.js")[2].decode())   # the page arrows
 
     def test_trainer_api_keeps_the_key(self):
         status, _, body = get("/api/trainer")
@@ -85,6 +85,26 @@ class Bridge(unittest.TestCase):
         self.assertNotIn("SECRET", get("/api/trainer")[2].decode())
         code, reply = post("/api/trainer/ask", {"mode": "track"})
         self.assertEqual(code, 409)                                  # no run recorded yet, or no AI
+
+    def test_radio_api(self):
+        saved, file = server.settings.copy(), server.config.SETTINGS_FILE
+        server.config.SETTINGS_FILE = Path(tempfile.mkdtemp()) / "settings.json"   # never the owner's own file
+        try:
+            status, body = post("/api/radio", {"action": "next"})
+            self.assertEqual((status, body["error"]), (409, "radio off"))        # off: nothing happens
+            status, body = post("/api/radio", {"action": "on"})
+            self.assertEqual((status, body["radio_on"]), (200, True))
+            self.assertIs(json.loads(server.config.SETTINGS_FILE.read_text())["radio"], True)   # kept on the PC
+            time.sleep(0.3)                                                                   # the next frame
+            self.assertIs(json.loads(get("/state")[2])["radio_on"], True)
+            status, body = post("/api/radio", {"action": "nonsense"})
+            self.assertEqual(status, 409)
+            post("/api/radio", {"action": "off"})
+        finally:
+            server.settings.clear()
+            server.settings.update(saved)
+            server.radio.on = False
+            server.config.SETTINGS_FILE = file
 
     def test_ai_detail_switch(self):
         saved, file = server.settings.copy(), server.config.SETTINGS_FILE
@@ -139,7 +159,7 @@ class Bridge(unittest.TestCase):
         self.assertNotIn("groups", info)                                # the BUTTONS page is gone
         self.assertIn("ace", [g["id"] for g in info["games"]])
         self.assertEqual([c["label"] for c in info["dash"]],
-                         ["TC", "TC CUT", "ABS", "STABILITY", "ENGINE MAP", "BRAKE BIAS", "FUEL", "DIFF", "PIT LIMITER",
+                         ["TC", "TC CUT", "ABS", "STABILITY", "ENGINE MAP", "BRAKE BIAS", "FUEL", "DIFF", "RADIO",
                           "LIGHTS", "WIPERS", "IGNITION", "WARNINGS", "TYRES", "DRIVE MODE"])
         self.assertTrue(info["dash"][0]["enabled"]["tc_up"])
         lights = next(c for c in info["dash"] if c["label"] == "LIGHTS")

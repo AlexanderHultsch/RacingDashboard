@@ -11,10 +11,11 @@ A universal dashboard for PC racing games on your phone and tablet. A small Pyth
 - **TYRES** (`/tyres`), for a phone, portrait or landscape: the DASH TYRES card on its own, big, in a frame like GEAR + REV's: pressures outside, a tile per tyre with its temperature, a frame around it for the tread surface and the brake as a bar beside it, coloured like the ACE HUD.
 - **DAMAGE** (`/damage`), for a phone, portrait or landscape: the car from above like in the ACE HUD, the body coloured by the overall damage and thin bands along the nose, flanks and tail for front, side and rear damage (light grey none, yellow, orange, red heavy), and a small shock absorber beside each wheel for its suspension damage.
 - **MAP** (`/map`), for a phone, portrait or landscape: the whole track fitted to the screen (not zoomed) with a red dot where the car is and the start / finish line. The page draws the track as you drive and remembers it per track; a track with a saved best lap appears complete at once. On the first lap the map has the size the track will need, so it does not zoom in on the first straight.
+- **RADIO** (`/radio`), for a phone, portrait or landscape, and a RADIO card on the DASH: Spotify on the gaming PC. With the RADIO switch on (kept on the PC, off at first) Spotify plays when the ignition goes on and pauses at ignition off or a stall, and plays again when the engine runs again; previous / play-pause / next and volume − / + (Spotify's own volume, the game's sound stays) from the phone or the tablet; the song as Spotify shows it. Windows media keys and the Spotify desktop window, no Spotify account set-up. Details: [docs/RADIO.md](docs/RADIO.md).
 - **STARTUP** (`/Startup`), for a phone, portrait or landscape: an IGN button and an ENGINE START STOP button like a modern road car's, on a dark brushed metal plate (chrome bezels, black glass caps). They do what the DASH ignition card does: IGN sends the ignition key, START holds the starter while the finger is on it. The light rings show the state, no text: IGN amber with the ignition on, START red when ready and green while the engine runs (START then does nothing).
 - **GRIP** (`/grip`), for a phone, portrait or landscape: four tyres laid out like the car, each tile coloured by the slip of its wheel, no text. Braking (the wheel turns slower than the car): yellow from 4 % slip, orange from 7 % (about where ABS and TC start to work in ACE), red from 15 %, and bright red flashing from 40 % or when it locks. Wheelspin (faster than the car): light blue, blue-violet, purple, and magenta flashing. Dark grey while the tyre grips. The colours are calm: they fade in and each stays at least 0.3 s before it steps down; only the flashing stage comes and goes at once. Between the front tyres the ABS setting, between the rear tyres the TC setting: just the value (OFF at 0), a grey – when the car does not have it, hidden when the game does not report it. Slip comes from ACE, Assetto Corsa Rally and DiRT Rally 2.0; iRacing sends no slip per wheel (the chip says so).
 
-Every device can open every page. The phone pages GEAR + REV, BOOST, GRIP, TYRES, DAMAGE, MAP and STARTUP have a faint arrow in the bottom left and right corner to step to the previous or next of them (round again after the last). The live data streams at up to 60 updates per second; the rate is chosen per device in the settings.
+Every device can open every page. The phone pages GEAR + REV, BOOST, GRIP, TYRES, DAMAGE, MAP, STARTUP and RADIO have a faint arrow in the bottom left and right corner to step to the previous or next of them (round again after the last). The live data streams at up to 60 updates per second; the rate is chosen per device in the settings.
 
 **Games:** Assetto Corsa EVO, Assetto Corsa Rally, iRacing and DiRT Rally 2.0 (all PC), and a **Demo** game, a simulated car for trying the pages without a game. Every game gets every page: gear and rev lights, its own dash box, the analysis page with the AI trainer, the boost gauge, the grip tiles, the tyres, the damage, the map and the startup buttons. More games can be added as one folder each, see [docs/SPEC.md](docs/SPEC.md).
 
@@ -69,7 +70,7 @@ The gear button at the top right of every page (same size and place on every pag
 
 | Setting | Applies to | Meaning |
 | --- | --- | --- |
-| PAGE | this device | HOME, GEAR + REV, DASH, ANALYSIS, BOOST, GRIP, TYRES, DAMAGE, MAP or STARTUP |
+| PAGE | this device | HOME, GEAR + REV, DASH, ANALYSIS, BOOST, GRIP, TYRES, DAMAGE, MAP, STARTUP or RADIO |
 | GAME | all devices | the connector: Assetto Corsa EVO, Assetto Corsa Rally, DiRT Rally 2.0, iRacing or Demo; remembered on the PC |
 | UPDATE RATE | this device | 10, 20, 30 or 60 updates per second |
 | SPEED | this device | KM/H or MPH |
@@ -103,6 +104,8 @@ core/                     the bridge, the same for every game
   telemetry.py            the universal data model every connector fills, and the Connector base class
   actions.py              the universal actions the dash box cards send (TC, ABS, lights, ...)
   keys.py                 keypresses (SendInput, scan codes), brings the game window to the front
+  radio.py                Spotify by the ignition: media keys, the Spotify window (docs/RADIO.md)
+  appvolume.py            one program's volume in the Windows mixer (Spotify's, for the radio)
   winmem.py               Windows shared memory reader for shared-memory games
   kunos.py                the physics page shared by Kunos' games (ACE, Assetto Corsa Rally)
   recorder.py             lap recording for the analysis page: sections, attempts, files, baselines, offers
@@ -118,7 +121,7 @@ games/                    one folder per game
   iracing/                iRacing: connector.py (irsdk shared memory, session YAML), game.toml, dash.toml
   demo/                   simulated car: connector.py, game.toml, dash.toml
 ui/                       the web pages
-  index.html, gear.html, dash.html, analysis.html, boost.html, grip.html, tyres.html, damage.html, map.html, startup.html    the pages
+  index.html, gear.html, dash.html, analysis.html, boost.html, grip.html, tyres.html, damage.html, map.html, startup.html, radio.html    the pages
   icon.ico, racing-dashboard-icon.png icons for the Windows shortcut and the home screen (own name: other dashboards on the same address keep their icon)
   js/rd.js                            live data, rev lights, the tyre view, page arrows, styles, settings
   js/seg14.js                         14-segment display drawn as SVG (the gear and its label)
@@ -130,6 +133,7 @@ ui/                       the web pages
   js/damage.js                        the damage car
   js/map.js                           the track map with the car
   js/startup.js                       the ignition and engine start buttons
+  js/radio.js                         the RADIO page and DASH card (Spotify)
   css/base.css                        colours and shared widgets
   styles/<page>/<style>.css           the styles of each page
 config/                   config.example.toml, analysis.default.toml (the pipeline's thresholds); config.toml, analysis.toml, settings.json and trainer.json are local and ignored

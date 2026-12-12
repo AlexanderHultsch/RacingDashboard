@@ -1,0 +1,73 @@
+/* Radio, style FRAME: Spotify's switch, song and buttons in a light grey frame like the other phone pages, with
+   RADIO set into the top line. Classes on .radio-view from js/radio.js: on / off, playing, norun. Chosen from a PNG
+   mockup by the owner (12 December 2026). */
+
+:root {
+  --seg-label: #e6d23a;
+  --frame: #d9dde2;
+  --frame-w: 1.1vmin;
+  --edge: 2.8vmin;
+  --bg: #050607;
+  --play: #22d36b;
+}
+
+html, body { background: var(--bg); }
+
+.radio-page {
+  height: 100%;
+  display: grid;
+  padding: max(4.6vmin, var(--safe-t)) max(var(--edge), var(--safe-r)) max(var(--edge), var(--safe-b)) max(var(--edge), var(--safe-l));
+}
+.radio-frame { position: relative; border: var(--frame-w) solid var(--frame); box-shadow: inset 0 0 0 0.5vmin #2a2e33; min-height: 0; }
+.radio-label { position: absolute; top: calc(var(--frame-w) * -0.5); left: 50%; transform: translate(-50%, -50%); padding: 0 2.4vmin; background: var(--bg); }
+.radio-label svg { display: block; height: 6vmin; width: auto; }
+.radio-label .on { fill: var(--seg-label); }
+
+.rd-radio { position: absolute; inset: 5vmin 5vmin 4vmin; display: grid; grid-template-rows: auto 1fr auto; gap: 3vmin; }
+.rd-radio button { appearance: none; -webkit-appearance: none; font: inherit; color: inherit; -webkit-tap-highlight-color: transparent; }
+
+/* the switch */
+.radio-switch { justify-self: start; display: flex; align-items: center; gap: 2vmin; background: none; border: 0; padding: 0;
+                font-weight: 800; letter-spacing: 0.12em; font-size: 4.4vmin; color: #8d959e; }
+.radio-switch .pill { width: 12vmin; height: 6.6vmin; border-radius: 3.3vmin; background: #2a313a; position: relative; box-shadow: inset 0 0 0 1px #3a424c; }
+.radio-switch .pill::after { content: ""; position: absolute; top: 0.7vmin; left: 0.7vmin; width: 5.2vmin; height: 5.2vmin; border-radius: 50%; background: #8d959e; }
+.radio-view.on .radio-switch .pill { background: var(--play); box-shadow: none; }
+.radio-view.on .radio-switch .pill::after { left: auto; right: 0.7vmin; background: #fff; }
+.radio-view.on .radio-switch b { color: var(--text); }
+.radio-switch small { font-weight: 700; letter-spacing: 0.06em; font-size: 2.8vmin; color: #6d757e; }
+
+/* the song */
+.radio-song { align-self: center; text-align: center; min-width: 0; }
+.radio-song .title { font-size: 11vmin; font-weight: 800; line-height: 1.1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-song .artist { font-size: 6.4vmin; font-weight: 600; color: #9aa3ad; margin-top: 1vmin; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.radio-song .state { font-size: 3.6vmin; font-weight: 800; letter-spacing: 0.16em; margin-top: 2vmin; color: #6d757e; min-height: 1em; }
+.radio-view.playing .radio-song .state { color: var(--play); }
+
+/* the buttons, clear of the page arrows in the bottom corners */
+.radio-buttons { display: grid; grid-template-columns: 1fr 1fr 1.3fr 1fr 1fr; gap: 2.4vmin; align-items: center; margin: 0 11vmin; }
+.rb { height: 15vmin; border-radius: 3.2vmin; background: #1c2229; border: 1px solid #2c343e; display: grid; place-items: center; color: var(--text); }
+.rb svg { height: 6.4vmin; width: auto; fill: currentColor; }
+.rb small { font-size: 3.4vmin; font-weight: 800; letter-spacing: 0.1em; }
+.rb.main { height: 19vmin; border-radius: 50%; aspect-ratio: 1; justify-self: center; border: 0.7vmin solid #3a424c; }
+.rb.main svg { height: 8vmin; }
+.rb.pressed { background: #2c343e; }
+.rb:disabled { color: #4c545e; background: #161b21; }
+.radio-view.playing .rb.main { border-color: var(--play); box-shadow: 0 0 3vmin rgba(34, 211, 107, 0.35); }
+
+/* off: only the switch */
+.radio-off { display: none; position: absolute; left: 0; right: 0; top: 46%; text-align: center; font-size: 5vmin; font-weight: 800; letter-spacing: 0.14em; color: #8d959e; }
+.radio-view.off .radio-song, .radio-view.off .radio-buttons { visibility: hidden; }
+.radio-view.off .radio-off { display: block; }
+
+@media (orientation: portrait) {
+  .radio-page { padding-top: max(5vmin, var(--safe-t)); }
+  .radio-frame { align-self: center; aspect-ratio: 1 / 1.6; }
+  .rd-radio { inset: 7vmin 5vmin 5vmin; gap: 5vmin; }
+  .radio-song .title { font-size: 9vmin; white-space: normal; }
+  .radio-buttons { margin: 0; grid-template-columns: 1fr 1.3fr 1fr; grid-template-areas: "prev main next" "vd . vu"; row-gap: 5vmin; }
+  .radio-buttons .prev { grid-area: prev; } .radio-buttons .main { grid-area: main; } .radio-buttons .next { grid-area: next; }
+  .radio-buttons .vd { grid-area: vd; } .radio-buttons .vu { grid-area: vu; }
+  .rb { height: 17vmin; } .rb.main { height: 24vmin; }
+  .radio-switch { font-size: 4.2vmin; }
+  .radio-switch .pill { width: 13vmin; height: 7vmin; } .radio-switch .pill::after { width: 5.6vmin; height: 5.6vmin; }
+}

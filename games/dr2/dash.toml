@@ -46,3 +46,7 @@ label = "RECOVER"
 action = "recover"
 text = "HOLD TO RECOVER"
 confirm_ms = 1000
+
+[[control]]
+type = "radio"
+label = "RADIO"          # Spotify on the PC by the ignition (docs/RADIO.md)

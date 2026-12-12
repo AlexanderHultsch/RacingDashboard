@@ -24,6 +24,7 @@ import config  # noqa: E402
 import keys  # noqa: E402
 import log  # noqa: E402
 import pipeline as analysis_pipeline  # noqa: E402
+import radio as radio_control  # noqa: E402
 import recorder as recording  # noqa: E402
 import trainer as training  # noqa: E402
 import telemetry  # noqa: E402
@@ -47,6 +48,7 @@ address = ""
 HOME = "Racing_Dashboard"     # the home page: http://<pc>:8080/Racing_Dashboard (other dashboards share the address)
 recorder: recording.Recorder | None = None    # the analysis page's lap recorder ([analysis] enabled)
 trainer: training.Trainer | None = None       # the AI trainer of the analysis page (docs/TRAINER.md)
+radio = radio_control.Radio(available=False)   # Spotify by the ignition (docs/RADIO.md); the real one in setup()
 pipe: analysis_pipeline.Pipeline | None = None  # the analysis pipeline (docs/PIPELINE.md), fed while the AI detail log is on
 
 
@@ -99,6 +101,7 @@ DASH_TYPES = {
     "cycle": {"need": ("field", "action"), "actions": ("action", "extra")},
     "value": {"need": ("field",), "actions": ()},
     "push": {"need": ("action",), "actions": ("action",)},
+    "radio": {"need": (), "actions": ()},             # Spotify (docs/RADIO.md): its own API, no game key
     "ignition": {"need": ("field", "running", "action"), "actions": ("action", "starter")},
     "mode": {"need": ("field", "down", "up"), "actions": ("down", "up")},
     "tyres": {"need": ("field",), "actions": ()},
@@ -195,6 +198,11 @@ def reader() -> None:
                 opened_for = None
         fresh = telemetry.with_error(values, bool(failed))
         fresh["latched"] = sorted(list(latched))
+        try:
+            radio.feed(fresh, time.monotonic())        # play / pause by the ignition, Spotify's state
+        except Exception as error:  # noqa: BLE001  the radio must never stop the bridge
+            log.line("radio", "error", repr(error))
+        fresh.update(radio.public())
         if recorder is not None:
             try:
                 recorder.feed(fresh, active["id"], time.monotonic())
@@ -315,6 +323,7 @@ def info() -> dict:
         "address": f"{address}/{HOME}",
         "hz_choices": [hz for hz in HZ_CHOICES if hz <= cfg["telemetry"]["read_hz"]],
         "keys_available": keys.available,
+        "radio_available": radio.available,
         **({"ai_detail": recorder.detail} if recorder is not None else {}),
     }
 
@@ -406,6 +415,13 @@ class Handler(BaseHTTPRequestHandler):
         if path == "/api/command":
             ok, error = command(body)
             return self.reply_json(200 if ok else 409, {"ok": True} if ok else {"error": error})
+        if path == "/api/radio":                       # the RADIO switch and buttons (docs/RADIO.md)
+            name = body.get("action")
+            ok, error = radio.action(name)
+            if ok and name in ("on", "off"):
+                settings["radio"] = radio.on
+                config.save_settings(settings)
+            return self.reply_json(200 if ok else 409, {"ok": True, **radio.public()} if ok else {"error": error})
         if path == "/api/settings":
             if "ai_detail" in body:                    # the AI DETAIL LOG switch
                 if recorder is None or not isinstance(body["ai_detail"], bool):
@@ -508,7 +524,7 @@ def lan_ip() -> str:
 
 def setup(file_log: bool = True) -> str:
     """Load config and games; returns the start game."""
-    global cfg, games, settings, recorder, trainer, pipe
+    global cfg, games, settings, recorder, trainer, pipe, radio
     cfg = config.load()
     cfg["log"]["enabled"] = cfg["log"]["enabled"] and file_log
     log.setup(cfg["log"])
@@ -519,6 +535,7 @@ def setup(file_log: bool = True) -> str:
         check_keys(game)
         check_dash(game)
     settings = config.load_settings()
+    radio = radio_control.Radio(on=bool(settings.get("radio", False)), log=log.line)
     if cfg["analysis"]["enabled"]:
         recorder = recording.Recorder(cfg["analysis"]["data_dir"], int(cfg["analysis"]["hz"]),
                                       float(cfg["analysis"]["section_m"]), log=log.line,
@@ -562,7 +579,8 @@ def banner(port: int) -> None:
     print(f"      Tyres        {address}/tyres")
     print(f"      Damage       {address}/damage")
     print(f"      Map          {address}/map")
-    print(f"      Startup      {address}/Startup\n")
+    print(f"      Startup      {address}/Startup")
+    print(f"      Radio        {address}/radio\n")
     print("  Tip: Share > Add to Home Screen runs it full screen.")
     print(f"  Close this window (or press Ctrl+C) to stop.\n{line}\n", flush=True)
 

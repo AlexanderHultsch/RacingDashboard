@@ -90,13 +90,8 @@ alt = ["diff_power_pct", "diff_coast_pct"]
 alt_labels = ["POWER %", "COAST %"]
 
 [[control]]
-type = "toggle"
-label = "PIT LIMITER"
-field = "pit_limiter"
-action = "pit_limiter"
-on = "ON"
-off = "OFF"
-style = "amber"
+type = "radio"
+label = "RADIO"          # Spotify on the PC by the ignition (docs/RADIO.md); in place of PIT LIMITER (owner)
 
 [[control]]
 type = "cycle"
