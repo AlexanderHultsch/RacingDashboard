@@ -22,16 +22,21 @@ The owner's idea (12 December 2026, short interview): Spotify on the gaming PC p
 - **Volume** is **Spotify's own** in the Windows volume mixer (`core/appvolume.py`, Windows Core Audio through ctypes: the audio sessions of `Spotify.exe` on the default playback device), 10 % a press, 0–100 %; the game's sound stays as it is (owner, 12 December 2026: the media volume keys of the first version turned the whole PC down, the car too). The page shows the level ("PLAYING · VOL 60 %"). Before Spotify has played anything since it started it has no audio session: the button says "Spotify has no sound yet: play a song first".
 - **Spotify not running**: the page and card say SPOTIFY NOT RUNNING, the buttons are off, nothing automatic happens (media keys could start or control another player).
 
-### The automatic rule (only while RADIO is ON and the game sends live data)
+### The automatic part: like a car's radio (owner, 12 December 2026)
 
-The bridge reacts to **changes**, not to states, so a song paused by hand stays paused until the next change:
+Only while RADIO is ON and the game sends live data, and only on **changes**, so a song paused by hand stays paused until the next change:
 
-| Change in the car | Action |
+| In the car | Radio |
 | --- | --- |
-| ignition off → on | play (if paused) |
-| engine running → not running, ignition still on (a stall) | pause (if playing) |
-| engine not running → running again | play (if paused) |
-| ignition on → off | pause (if playing) |
+| ignition off → on | after **0.5 s** Spotify plays (if paused), fading in from silence to the set volume over **1 s** (the head unit boots) |
+| the starter cranks (ignition on, engine not running, the engine turning above 30 rpm) | the sound is **cut at once**: Spotify's own volume to 0, the song runs on |
+| the engine caught (or the starter stopped without a catch) | the sound comes back **1 s later**, fading in over **0.5 s** |
+| a stall (ignition still on) | **nothing**: the music plays on, as in a car |
+| ignition on → off | pause (if playing); the set volume is put back for next time |
+
+- The fades and the cut use Spotify's own volume (`core/appvolume.py`), never pause, so the song does not stop for the start. The constants are at the top of `core/radio.py`.
+- Cranking can only be seen where the game sends the engine state (ACE, demo). Where it does not, but sends the ignition, the sound is cut when the engine catches; in games without either (ACR, iRacing, DiRT Rally 2.0) the ignition counts as on while the engine runs, so the music simply starts 0.5 s after the engine.
+- A pause of the game while the starter cranks does not leave the sound cut. VOL − / + during a fade or a cut ends it and sets the volume from the set level.
 
 - **Ignition and engine per game**: `ignition` and `engine_running` where the game sends them (ACE, demo); otherwise the engine counts as running above 200 rpm and the ignition as on while it runs (Assetto Corsa Rally, iRacing, DiRT Rally 2.0).
 - **No live data** (game closed, menus, pause, no connection): no action; the music stays as it is. The first live frame after that sets the starting state without acting (no play just because the dashboard reconnected).

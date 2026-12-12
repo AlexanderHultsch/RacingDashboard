@@ -60,58 +60,114 @@ class Title(unittest.TestCase):
         self.assertEqual(radio.parse_title("Advertisement"), ("running", True, None, "Advertisement"))
 
 
-class Rule(unittest.TestCase):
-    def test_changes(self):
-        self.assertEqual(radio.rule((False, False), (True, False)), ("play", "ignition on"))
-        self.assertEqual(radio.rule((True, True), (False, False)), ("pause", "ignition off"))
-        self.assertEqual(radio.rule((True, True), (True, False)), ("pause", "engine stalled"))
-        self.assertEqual(radio.rule((True, False), (True, True)), ("play", "engine running"))
-        self.assertIsNone(radio.rule((True, True), (True, True)))
-
-    def test_games_without_an_ignition(self):
-        self.assertEqual(radio.car_state(frame(rpm=900)), (True, True))          # ACR, iRacing, DR2: by the rpm
-        self.assertEqual(radio.car_state(frame(rpm=0)), (False, False))
-        self.assertEqual(radio.car_state(frame(ignition=True, running=False, rpm=0)), (True, False))   # ACE
+def drive(r, t0, t1, state, step=0.05):
+    """Feed the same car state from t0 to t1 (seconds), like the reader does."""
+    t = t0
+    while t <= t1 + 1e-9:
+        r.feed(state, round(t, 3))
+        t += step
+    return t1
 
 
-class Auto(unittest.TestCase):
-    def test_ignition_plays_a_stall_pauses_a_restart_plays(self):
-        r, spotify = make()
-        r.feed(frame(ignition=False, running=False), 0.0)                       # the starting state: no action
-        self.assertEqual(spotify.sent, [])
-        r.feed(frame(ignition=True, running=False), 1.0)
-        self.assertTrue(spotify.playing)                                       # ignition on: plays
-        r.feed(frame(ignition=True, running=True, rpm=900), 2.0)
-        self.assertEqual(len(spotify.sent), 1)                                 # already playing: no second press
-        r.feed(frame(ignition=True, running=False), 3.0)
-        self.assertFalse(spotify.playing)                                      # stalled: paused
-        r.feed(frame(ignition=True, running=True, rpm=900), 4.0)
-        self.assertTrue(spotify.playing)                                       # running again: plays
-        r.feed(frame(ignition=False, running=False), 5.0)
-        self.assertFalse(spotify.playing)                                      # ignition off: paused
+OFF = frame(ignition=False, running=False, rpm=0)
+ON = frame(ignition=True, running=False, rpm=0)
+CRANK = frame(ignition=True, running=False, rpm=180)
+RUN = frame(ignition=True, running=True, rpm=900)
+
+
+class CarState(unittest.TestCase):
+    def test_flags_and_cranking(self):
+        self.assertEqual(radio.car_state(CRANK), (True, False, True))
+        self.assertEqual(radio.car_state(RUN), (True, True, False))
+        self.assertEqual(radio.car_state(frame(rpm=900)), (True, True, False))     # ACR, iRacing, DR2: by the rpm
+        self.assertEqual(radio.car_state(frame(rpm=0)), (False, False, False))
+        self.assertEqual(radio.car_state(frame(rpm=150)), (False, False, False))   # no cranking to see there
+
+
+class LikeACar(unittest.TestCase):
+    def test_ignition_on_plays_after_half_a_second_fading_in(self):
+        r, spotify = make(volume=0.5)
+        drive(r, 0.0, 1.0, OFF)
+        drive(r, 1.05, 1.5, ON)
+        self.assertFalse(spotify.playing)                                      # not yet: the head unit boots
+        drive(r, 1.55, 1.7, ON)
+        self.assertTrue(spotify.playing)
+        self.assertLess(spotify.volume, 0.2)                                   # starts quiet ...
+        drive(r, 1.75, 3.0, ON)
+        self.assertAlmostEqual(spotify.volume, 0.5)                            # ... and fades in to the set volume
+
+    def test_the_starter_cuts_the_sound_and_it_comes_back_after_the_catch(self):
+        r, spotify = make(volume=0.6)
+        drive(r, 0.0, 0.5, OFF)
+        drive(r, 0.55, 3.0, ON)                                                # playing at 0.6
+        drive(r, 3.05, 4.0, CRANK)
+        self.assertEqual((spotify.volume, spotify.playing), (0.0, True))       # cut, the song runs on
+        drive(r, 4.05, 4.9, RUN)
+        self.assertEqual(spotify.volume, 0.0)                                  # still cut for a second
+        drive(r, 4.95, 6.0, RUN)
+        self.assertAlmostEqual(spotify.volume, 0.6)                            # back, faded in
+        self.assertEqual(spotify.sent.count(radio.VK["play_pause"]), 1)       # never paused for the start
+
+    def test_cranking_right_after_ignition_starts_silent(self):
+        r, spotify = make(volume=0.4)
+        drive(r, 0.0, 0.5, OFF)
+        drive(r, 0.55, 0.7, ON)
+        drive(r, 0.75, 1.5, CRANK)                                             # the start comes while cranking
+        self.assertEqual((spotify.playing, spotify.volume), (True, 0.0))
+        drive(r, 1.55, 3.5, RUN)
+        self.assertAlmostEqual(spotify.volume, 0.4)
+
+    def test_a_failed_start_brings_the_sound_back(self):
+        r, spotify = make(volume=0.5)
+        drive(r, 0.0, 0.5, OFF)
+        drive(r, 0.55, 2.5, ON)
+        drive(r, 2.55, 3.0, CRANK)
+        drive(r, 3.05, 5.0, ON)                                                # the starter stopped, no catch
+        self.assertAlmostEqual(spotify.volume, 0.5)
+
+    def test_a_stall_keeps_playing_and_ignition_off_pauses(self):
+        r, spotify = make(volume=0.5)
+        drive(r, 0.0, 0.5, OFF)
+        drive(r, 0.55, 2.5, ON)
+        drive(r, 2.55, 3.5, RUN)                                               # caught without a crank seen: a short cut
+        drive(r, 3.55, 6.0, RUN)
+        drive(r, 6.05, 8.0, ON)                                                # stalled, ignition still on
+        self.assertEqual((spotify.playing, spotify.volume), (True, 0.5))
+        drive(r, 8.05, 8.5, OFF)
+        self.assertFalse(spotify.playing)
+        drive(r, 8.55, 8.6, CRANK)                                             # ignition on again (cranking at once)
+        drive(r, 8.65, 8.7, OFF)                                               # and off before the radio started
+        self.assertEqual((spotify.playing, spotify.volume), (False, 0.5))      # the set volume is back for next time
+
+    def test_a_pause_while_cranking_does_not_leave_the_sound_cut(self):
+        r, spotify = make(volume=0.5)
+        drive(r, 0.0, 0.5, OFF)
+        drive(r, 0.55, 2.5, ON)
+        drive(r, 2.55, 3.0, CRANK)
+        drive(r, 3.05, 5.0, {"connected": True, "status": "pause"})            # the pause menu mid-crank
+        self.assertAlmostEqual(spotify.volume, 0.5)
 
     def test_a_song_paused_by_hand_stays_paused(self):
         r, spotify = make(playing=True)
-        r.feed(frame(ignition=True, running=True, rpm=900), 0.0)
+        drive(r, 0.0, 0.5, RUN)
         spotify.playing = False                                                # paused on the phone
-        for t in range(1, 5):
-            r.feed(frame(ignition=True, running=True, rpm=900), float(t))
+        drive(r, 0.55, 5.0, RUN)
         self.assertFalse(spotify.playing)
         self.assertEqual(spotify.sent, [])
 
     def test_off_no_data_and_no_spotify_do_nothing(self):
         r, spotify = make(on=False)
-        r.feed(frame(ignition=False), 0.0)
-        r.feed(frame(ignition=True), 1.0)
+        drive(r, 0.0, 0.5, OFF)
+        drive(r, 0.55, 2.0, ON)
         self.assertEqual(spotify.sent, [])                                     # switch off
         r, spotify = make()
-        r.feed(frame(ignition=False), 0.0)
-        r.feed({"connected": False, "status": "pause"}, 1.0)
-        r.feed(frame(ignition=True), 2.0)                                      # first live frame after a gap
+        drive(r, 0.0, 0.5, OFF)
+        r.feed({"connected": False, "status": "pause"}, 0.6)
+        drive(r, 0.65, 2.0, ON)                                                # first live frame after a gap
         self.assertEqual(spotify.sent, [])
         r, spotify = make(running=False)
-        r.feed(frame(ignition=False), 0.0)
-        r.feed(frame(ignition=True), 1.0)
+        drive(r, 0.0, 0.5, OFF)
+        drive(r, 0.55, 2.0, ON)
         self.assertEqual(spotify.sent, [])                                     # Spotify not running
 
 
